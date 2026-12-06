@@ -63,12 +63,34 @@ describe('parseString', () => {
 	});
 
 	test('time', () => {
-		expect(
-			parseString({
-				type: 'string',
-				format: 'time',
-			}),
-		).toMatchZod(z.string().time());
+		const schema = parseString({ type: 'string', format: 'time' });
+
+		for (const value of [
+			'12:30',
+			'12:30:00',
+			'12:30:00.123',
+			'12:30:00Z',
+			'12:30:00+02:00',
+			'12:30:00-05:30',
+		]) {
+			expect(run(schema, value)).toEqual({ success: true, data: value });
+		}
+
+		for (const value of ['24:00:00', '12:60:00', 'noon', '12:30:00+2', '12:30:00+0200']) {
+			expect(run(schema, value).success).toBe(false);
+		}
+
+		expect(run(schema, 'noon').error?.issues[0].message).toBe('Invalid time');
+	});
+
+	test('time with errorMessage', () => {
+		const result = run(
+			parseString({ type: 'string', format: 'time', errorMessage: { format: 'bad time' } }),
+			'noon',
+		);
+
+		expect(result.success).toBe(false);
+		expect(result.error?.issues[0].message).toBe('bad time');
 	});
 
 	test('date', () => {

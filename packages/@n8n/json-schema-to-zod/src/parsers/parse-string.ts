@@ -3,6 +3,8 @@ import { z } from 'zod';
 import type { JsonSchemaObject } from '../types';
 import { extendSchemaWithMessage } from '../utils/extend-schema';
 
+const TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d+)?)?(Z|[+-]([01]\d|2[0-3]):[0-5]\d)?$/;
+
 export const parseString = (jsonSchema: JsonSchemaObject & { type: 'string' }) => {
 	let zodSchema = z.string();
 
@@ -23,7 +25,9 @@ export const parseString = (jsonSchema: JsonSchemaObject & { type: 'string' }) =
 			case 'date-time':
 				return zs.datetime({ offset: true, message: errorMsg });
 			case 'time':
-				return zs.time(errorMsg);
+				// JSON Schema "time" is RFC 3339 full-time, which can end with Z or an offset;
+				// z.string().time() rejects both. The offset stays optional as before.
+				return zs.regex(TIME_REGEX, errorMsg ?? 'Invalid time');
 			case 'date':
 				return zs.date(errorMsg);
 			case 'binary':
