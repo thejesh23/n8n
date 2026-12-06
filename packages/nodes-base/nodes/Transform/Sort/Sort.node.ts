@@ -223,64 +223,27 @@ export class Sort implements INodeType {
 				dir: field.order === 'ascending' ? 1 : -1,
 			}));
 
-			returnData.sort((a, b) => {
-				let result = 0;
-				for (const field of sortFieldsWithDirection) {
-					let equal;
-					if (!disableDotNotation) {
-						const _a =
-							typeof get(a.json, field.name) === 'string'
-								? (get(a.json, field.name) as string).toLowerCase()
-								: get(a.json, field.name);
-						const _b =
-							typeof get(b.json, field.name) === 'string'
-								? (get(b.json, field.name) as string).toLowerCase()
-								: get(b.json, field.name);
-						equal = isEqual(_a, _b);
-					} else {
-						const _a =
-							typeof a.json[field.name] === 'string'
-								? (a.json[field.name] as string).toLowerCase()
-								: a.json[field.name];
-						const _b =
-							typeof b.json[field.name] === 'string'
-								? (b.json[field.name] as string).toLowerCase()
-								: b.json[field.name];
-						equal = isEqual(_a, _b);
-					}
+			const getSortValue = (item: INodeExecutionData, fieldName: string) => {
+				const value = disableDotNotation ? item.json[fieldName] : get(item.json, fieldName);
+				// Treat missing values like null so that both sort the same way
+				return typeof value === 'string' ? value.toLowerCase() : (value ?? null);
+			};
 
-					if (!equal) {
-						let lessThan;
-						if (!disableDotNotation) {
-							const _a =
-								typeof get(a.json, field.name) === 'string'
-									? (get(a.json, field.name) as string).toLowerCase()
-									: get(a.json, field.name);
-							const _b =
-								typeof get(b.json, field.name) === 'string'
-									? (get(b.json, field.name) as string).toLowerCase()
-									: get(b.json, field.name);
-							lessThan = lt(_a, _b);
-						} else {
-							const _a =
-								typeof a.json[field.name] === 'string'
-									? (a.json[field.name] as string).toLowerCase()
-									: a.json[field.name];
-							const _b =
-								typeof b.json[field.name] === 'string'
-									? (b.json[field.name] as string).toLowerCase()
-									: b.json[field.name];
-							lessThan = lt(_a, _b);
-						}
-						if (lessThan) {
-							result = -1 * field.dir;
-						} else {
-							result = 1 * field.dir;
-						}
-						break;
+			returnData.sort((a, b) => {
+				for (const field of sortFieldsWithDirection) {
+					const _a = getSortValue(a, field.name);
+					const _b = getSortValue(b, field.name);
+					if (isEqual(_a, _b)) continue;
+
+					let lessThan = lt(_a, _b);
+					if (!lessThan && !lt(_b, _a) && (_a === null || _b === null)) {
+						// lt() is false both ways for null vs a string, which made the sort
+						// order random. Sort null before such values.
+						lessThan = _a === null;
 					}
+					return lessThan ? -1 * field.dir : 1 * field.dir;
 				}
-				return result;
+				return 0;
 			});
 		} else {
 			returnData = await sortByCode.call(this);
